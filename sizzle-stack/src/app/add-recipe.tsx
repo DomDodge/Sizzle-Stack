@@ -6,7 +6,7 @@ import DismissKeyboardView from '../components/ui/DismissKeyboardView';
 import HeaderButton from '../components/ui/HeaderButton';
 import PrimaryButton from '../components/ui/PrimaryButton';
 import { Colors } from '../constants/Colors';
-import { useRecipes } from '../context/recipe_context';
+import { useColors, useRecipes } from '../context/recipe_context';
 import { useKeyboardVisible } from '../hooks/useKeyboardVisible';
 import { useRecipeForm } from '../hooks/useRecipeForm';
 
@@ -16,11 +16,14 @@ export default function AddRecipeScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { recipes } = useRecipes();
   const existing = id ? recipes.find((r) => r.id === Number(id)) : undefined;
-  const form = useRecipeForm(() => router.back(), existing);
+  // After a delete, go back to the list: the detail screen underneath would show a recipe that no longer exists.
+  const form = useRecipeForm(() => router.back(), existing, () => router.dismissTo('/'));
   const keyboardVisible = useKeyboardVisible();
+  const c = useColors();
 
   return (
-    <DismissKeyboardView style={styles.container}>
+    // Background set here because the Stack's contentStyle didn't follow the dark mode switch.
+    <DismissKeyboardView style={[styles.container, { backgroundColor: c.background }]}>
       {/* A "Done" checkmark in the header closes the keyboard, which matters for
           the number pad and multiline instructions since they have no return key to close it. */}
       <Stack.Screen
@@ -49,6 +52,14 @@ export default function AddRecipeScreen() {
             disabled={!form.isFormValid}
             style={styles.submitButton}
           />
+          {existing && (
+            <PrimaryButton
+              label={form.deleting ? 'Deleting...' : 'Delete Recipe'}
+              onPress={form.confirmDelete}
+              disabled={form.busy}
+              style={styles.deleteButton}
+            />
+          )}
         </BottomBar>
       )}
     </DismissKeyboardView>
@@ -59,4 +70,5 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { padding: 16, paddingBottom: 100 },
   submitButton: { backgroundColor: Colors.link },
+  deleteButton: { backgroundColor: Colors.danger },
 });

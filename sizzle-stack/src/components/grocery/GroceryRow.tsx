@@ -25,7 +25,7 @@ export default function GroceryRow({ item, onToggle, onRemove }: GroceryRowProps
         accessibilityState={{ checked: item.checked }}
       >
         <Ionicons
-          name={item.checked ? 'checkbox' : 'square-outline'}
+          name={item.checked ? 'checkmark-circle' : 'ellipse-outline'}
           size={24}
           color={item.checked ? Colors.freshGreen : c.textMuted}
         />
@@ -50,10 +50,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderRadius: 8,
-    padding: 12,
+    paddingRight: 12,
     gap: 12,
+    overflow: 'hidden', // Keeps the Android ripple inside the rounded corners
   },
-  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // The padding lives here, not on the row, so taps near the row's edges still toggle the item.
+  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingLeft: 12 },
   text: { flex: 1 },
   checked: { textDecorationLine: 'line-through' },
 });

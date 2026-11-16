@@ -21,8 +21,9 @@ export const isSameIngredient = (a: Ingredient, b: Ingredient) =>
   a.unit.trim().toLowerCase() === b.unit.trim().toLowerCase();
 
 // Parses "2", "1.5", "1/2" or "1 1/2". Returns null for anything else.
+// A comma counts as a decimal point, since iPhones in some regions type "0,5".
 const parseAmount = (amount: string): number | null => {
-  const text = amount.trim();
+  const text = amount.trim().replace(',', '.');
   const mixed = text.match(/^(?:(\d+(?:\.\d+)?)\s+)?(\d+)\/(\d+)$/);
   if (mixed) {
     const denominator = Number(mixed[3]);
@@ -40,5 +41,30 @@ export const addAmounts = (a: string, b: string) => {
   const x = parseAmount(a);
   const y = parseAmount(b);
   if (x === null || y === null) return `${a.trim()} + ${b.trim()}`;
-  return String(Math.round((x + y) * 100) / 100);
+  return toFraction(x + y);
+};
+
+// Smallest first, so each match is already reduced (0.5 is found as 1/2, never 2/4).
+const DENOMINATORS = [2, 3, 4, 8];
+
+// Writes a number as a cooking amount: 0.5 -> "1/2", 1.5 -> "1 1/2", 0.33 -> "1/3".
+// Amounts that aren't near a common fraction are rounded to 2 decimals.
+const toFraction = (value: number) => {
+  const whole = Math.floor(value);
+  const rest = value - whole;
+  for (const d of DENOMINATORS) {
+    const n = Math.round(rest * d);
+    if (Math.abs(rest - n / d) < 0.01) {
+      if (n === 0) return String(whole);
+      if (n === d) return String(whole + 1);
+      return whole ? `${whole} ${n}/${d}` : `${n}/${d}`;
+    }
+  }
+  return String(Math.round(value * 100) / 100);
+};
+
+// Tidies a typed amount, e.g. "0.5" -> "1/2". Text that isn't a number is left as typed.
+export const formatAmount = (amount: string) => {
+  const value = parseAmount(amount);
+  return value === null ? amount : toFraction(value);
 };

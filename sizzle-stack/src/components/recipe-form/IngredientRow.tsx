@@ -3,6 +3,7 @@ import { Colors } from '../../constants/Colors';
 import { fieldBorder } from '../../constants/Styles';
 import { Fonts } from '../../constants/Typography';
 import { Ingredient, useColors } from '../../context/recipe_context';
+import { formatAmount } from '../../utils/ingredients';
 import UnitPicker from './UnitPicker';
 import { AppText } from '../AppText';
 
@@ -26,6 +27,8 @@ export default function IngredientRow({ ingredient, onChange, onRemove }: Ingred
         keyboardType="decimal-pad"
         value={ingredient.amount}
         onChangeText={update('amount')}
+        // Swaps decimals for fractions once the user leaves the field, e.g. 0.5 -> 1/2.
+        onEndEditing={({ nativeEvent }) => update('amount')(formatAmount(nativeEvent.text))}
         returnKeyType="done"
       />
       <UnitPicker value={ingredient.unit} onChange={update('unit')} />

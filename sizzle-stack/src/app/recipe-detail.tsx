@@ -6,7 +6,7 @@ import RecipeHeroImage from '../components/recipes/RecipeHeroImage';
 import BottomBar from '../components/ui/BottomBar';
 import HeaderButton from '../components/ui/HeaderButton';
 import PrimaryButton from '../components/ui/PrimaryButton';
-import { useGrocery, useRecipes } from '../context/recipe_context';
+import { useColors, useGrocery, useRecipes } from '../context/recipe_context';
 import { useRecipeImageUpload } from '../hooks/useRecipeImageUpload';
 import { useSaveRecipe } from '../hooks/useSaveRecipe';
 import { AppText } from '../components/AppText';
@@ -19,6 +19,8 @@ export default function RecipeDetails() {
   const { addItems } = useGrocery();
   const { uploading, changeImage } = useRecipeImageUpload(Number(id));
   const router = useRouter();
+  // Set here because the Stack's contentStyle background didn't follow the dark mode switch.
+  const background = { backgroundColor: useColors().background };
 
   // Discover ids are Spoonacular's and can't be looked up among saved recipes.
   const recipe = fromDiscover ? getSearchedRecipe(Number(id)) : recipes.find((r) => r.id === Number(id));
@@ -30,7 +32,7 @@ export default function RecipeDetails() {
 
   if (!recipe) {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, background]}>
         <AppText style={styles.notFound}>Recipe not found.</AppText>
       </View>
     );
@@ -45,7 +47,7 @@ export default function RecipeDetails() {
   const editRecipe = () => router.push({ pathname: '/add-recipe', params: { id: String(recipe.id) } });
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, background]}>
       <Stack.Screen
         options={{
           headerRight: fromDiscover ? undefined : () => <HeaderButton icon="create-outline" label="Edit" onPress={editRecipe} />,
