@@ -4,7 +4,7 @@ import { createContext, ReactNode, useContext, useEffect, useState } from 'react
 import { Appearance, useColorScheme } from 'react-native';
 import { Palettes } from '../constants/Colors';
 import * as RecipesDb from '../db/recipes_db';
-import { addAmounts, isSameIngredient } from '../utils/ingredients';
+import { addQuantity, displayName, groceryKey } from '../utils/ingredients';
 
 // Keep this as one file. Do not split up the context
 
@@ -24,8 +24,17 @@ export interface Recipe {
   servings: number | null;
 }
 
-export interface GroceryItem extends Ingredient {
+export interface Quantity {
+  amount: string;
+  unit: string;
+}
+
+// One row on the grocery list. `parts` holds one amount per unit that can't be converted
+// into the others, e.g. "1 lb" and "2 stalk" for "1 lb + 2 stalk Celery".
+export interface GroceryItem {
   id: string;
+  name: string;
+  parts: Quantity[];
   checked: boolean;
 }
 
@@ -66,13 +75,18 @@ export function GroceryProvider({ children }: { children: ReactNode }) {
   const addItems = (ingredients: Ingredient[]) => {
     setItems((prev) =>
       ingredients.reduce((list, ing) => {
-        const existing = list.find((item) => isSameIngredient(item, ing));
+        if (!ing.name.trim()) return list;
+        const key = groceryKey(ing.name);
+        const existing = list.find((item) => groceryKey(item.name) === key);
         if (existing) {
           return list.map((item) =>
-            item === existing ? { ...item, amount: addAmounts(item.amount, ing.amount), checked: false } : item
+            item === existing ? { ...item, parts: addQuantity(item.parts, ing), checked: false } : item
           );
         }
-        return [...list, { ...ing, id: `${Date.now()}-${Math.random()}`, checked: false }];
+        return [
+          ...list,
+          { id: `${Date.now()}-${Math.random()}`, name: displayName(ing.name), parts: addQuantity([], ing), checked: false },
+        ];
       }, prev)
     );
   };

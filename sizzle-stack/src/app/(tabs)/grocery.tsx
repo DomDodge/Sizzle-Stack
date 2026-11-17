@@ -5,7 +5,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import PrimaryButton from '../../components/ui/PrimaryButton';
 import Snackbar from '../../components/ui/Snackbar';
 import { GroceryItem, useGrocery } from '../../context/recipe_context';
-import { formatIngredient } from '../../utils/ingredients';
+import { formatGroceryItem } from '../../utils/ingredients';
 
 export default function Grocery() {
   const { items, toggleItem, removeItem, restoreItem, clearList } = useGrocery();
@@ -55,7 +55,7 @@ export default function Grocery() {
       {removed && (
         <Snackbar
           key={removed.item.id}
-          message={`Removed ${formatIngredient(removed.item)}`}
+          message={`Removed ${formatGroceryItem(removed.item)}`}
           actionLabel="UNDO"
           onAction={handleUndo}
           onDismiss={dismissSnackbar}
