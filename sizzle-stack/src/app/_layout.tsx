@@ -8,8 +8,9 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Fonts, headerTitleStyle } from '../constants/Typography';
-import { GroceryProvider, RecipesProvider, restoreColorScheme, useColors } from '../context/recipe_context';
+import { GroceryProvider, RecipesProvider, restoreColorScheme, SettingsProvider, useColors } from '../context/recipe_context';
 
 // Keep the splash screen up until the fonts are ready so text never flashes in the system font.
 SplashScreen.preventAutoHideAsync();
@@ -36,6 +37,9 @@ export default function RootLayout() {
   if (!loaded && !error) return null;
 
   return (
+    // Needed for dragging recipes into folders.
+    <GestureHandlerRootView style={{ flex: 1 }}>
+    <SettingsProvider>
     <RecipesProvider>
       <GroceryProvider>
         <Stack
@@ -61,6 +65,16 @@ export default function RootLayout() {
             }}
           />
 
+          {/* The recipes inside one folder */}
+          <Stack.Screen
+            name="folder"
+            options={{
+              presentation: 'card',
+              headerShown: true,
+              title: 'Folder',
+            }}
+          />
+
           {/* Pop-up Card / Stack Screen for Viewing Details */}
           <Stack.Screen
             name="recipe-detail"
@@ -73,5 +87,7 @@ export default function RootLayout() {
         </Stack>
       </GroceryProvider>
     </RecipesProvider>
+    </SettingsProvider>
+    </GestureHandlerRootView>
   );
 }

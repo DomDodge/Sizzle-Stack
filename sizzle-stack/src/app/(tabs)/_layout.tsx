@@ -46,11 +46,11 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="account"
+        name="settings"
         options={{
-          title: 'My Account',
+          title: 'Settings',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'person' : 'person-outline'} size={24} color={color as string} />
+            <Ionicons name={focused ? 'settings' : 'settings-outline'} size={24} color={color as string} />
           ),
         }}
       />

@@ -5,8 +5,9 @@ import { emptyIngredient } from '../utils/ingredients';
 import { prepareRecipe } from '../utils/recipes';
 
 // Holds the recipe form state and saves it to the database.
-// Pass an existing recipe to edit it instead of creating a new one.
-export function useRecipeForm(onSaved: () => void, existing?: Recipe, onDeleted?: () => void) {
+// Pass an existing recipe to edit it instead of creating a new one,
+// or a folderId to create the new recipe inside that folder.
+export function useRecipeForm(onSaved: () => void, existing?: Recipe, onDeleted?: () => void, folderId?: number) {
   const { addRecipe, updateRecipe, deleteRecipe } = useRecipes();
   const [title, setTitle] = useState(existing?.title ?? '');
   const [image, setImage] = useState(existing?.image ?? '');
@@ -20,8 +21,16 @@ export function useRecipeForm(onSaved: () => void, existing?: Recipe, onDeleted?
   const [deleting, setDeleting] = useState(false);
   const busy = saving || deleting;
 
-  const recipe = prepareRecipe({ title, image, ingredients, instructions, readyInMinutes, servings });
+  const recipe = prepareRecipe({
+    title, image, ingredients, instructions, readyInMinutes, servings,
+    folderId: existing ? existing.folderId : folderId,
+  });
   const isFormValid = !!recipe && !busy;
+
+  // What the form held when it opened, so we can tell if anything has been typed since.
+  const fields = { title, image, ingredients, instructions, readyInMinutes, servings };
+  const [initialFields] = useState(() => JSON.stringify(fields));
+  const hasChanges = JSON.stringify(fields) !== initialFields;
 
   const submit = async () => {
     if (!recipe || busy) return;
@@ -69,7 +78,7 @@ export function useRecipeForm(onSaved: () => void, existing?: Recipe, onDeleted?
     instructions, setInstructions,
     readyInMinutes, setReadyInMinutes,
     servings, setServings,
-    saving, isFormValid, submit,
+    saving, isFormValid, submit, hasChanges,
     deleting, busy, confirmDelete,
   };
 }

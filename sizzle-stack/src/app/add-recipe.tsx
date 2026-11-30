@@ -1,5 +1,5 @@
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { Keyboard, Platform, ScrollView, StyleSheet } from 'react-native';
+import { Stack, useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
+import { Alert, Keyboard, Platform, ScrollView, StyleSheet } from 'react-native';
 import RecipeForm from '../components/recipe-form/RecipeForm';
 import BottomBar from '../components/ui/BottomBar';
 import DismissKeyboardView from '../components/ui/DismissKeyboardView';
@@ -11,13 +11,38 @@ import { useKeyboardVisible } from '../hooks/useKeyboardVisible';
 import { useRecipeForm } from '../hooks/useRecipeForm';
 
 // Adds a new recipe, or edits one when opened with an `id` param.
+// A `folderId` param puts the new recipe in that folder.
 export default function AddRecipeScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, folderId } = useLocalSearchParams<{ id?: string; folderId?: string }>();
   const { recipes } = useRecipes();
   const existing = id ? recipes.find((r) => r.id === Number(id)) : undefined;
   // After a delete, go back to the list: the detail screen underneath would show a recipe that no longer exists.
-  const form = useRecipeForm(() => router.back(), existing, () => router.dismissTo('/'));
+  const form = useRecipeForm(
+    () => {
+      allowLeave();
+      router.back();
+    },
+    existing,
+    () => {
+      allowLeave();
+      router.dismissTo('/');
+    },
+    folderId ? Number(folderId) : undefined
+  );
+
+  // Swiping the sheet down or tapping Back would throw away what's been typed,
+  // so ask first. This also stops an accidental swipe from closing the sheet.
+  const allowLeave = usePreventRemove(form.hasChanges && !form.busy, ({ repeat }) => {
+    Alert.alert(
+      existing ? 'Discard changes?' : 'Discard recipe?',
+      existing ? 'Your edits to this recipe will be lost.' : 'The recipe you started will be lost.',
+      [
+        { text: 'Keep Editing', style: 'cancel' },
+        { text: 'Discard', style: 'destructive', onPress: repeat },
+      ]
+    );
+  });
   const keyboardVisible = useKeyboardVisible();
   const c = useColors();
 

@@ -8,6 +8,7 @@ export interface RecipeFields {
   instructions: string;
   readyInMinutes: string;
   servings: string;
+  folderId?: number | null;
 }
 
 // Cleans up recipe fields for saving. Returns null when a required field is missing.
@@ -25,6 +26,7 @@ export function prepareRecipe(fields: RecipeFields): NewRecipe | null {
     instructions,
     readyInMinutes: toCount(fields.readyInMinutes),
     servings: toCount(fields.servings),
+    folderId: fields.folderId ?? null,
   };
 }
 

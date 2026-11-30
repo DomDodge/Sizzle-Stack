@@ -1,11 +1,11 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import type { Ingredient, NewRecipe, Recipe } from '../context/recipe_context';
+import type { Folder, Ingredient, NewFolder, NewRecipe, Recipe } from '../context/recipe_context';
 
 export const DATABASE_NAME = 'sizzle-stack.db';
 
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 
 // Picked photos live in the image picker's cache, which the OS can clear,
 // so they are copied into the app's document directory before being saved.
@@ -19,6 +19,7 @@ interface RecipeRow {
   ingredients: string;
   ready_in_minutes: number | null;
   servings: number | null;
+  folder_id: number | null;
 }
 
 // Runs once when the database opens. Bump DATABASE_VERSION and add a step
@@ -55,12 +56,30 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     currentVersion = 3;
   }
 
+  // Version 4: folders. A recipe points at the one folder it's in, or NULL for the home screen.
+  if (currentVersion < 4) {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS folders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        color TEXT NOT NULL,
+        image TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL
+      );
+    `);
+    const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(recipes)');
+    if (!columns.some((c) => c.name === 'folder_id')) {
+      await db.execAsync('ALTER TABLE recipes ADD COLUMN folder_id INTEGER');
+    }
+    currentVersion = 4;
+  }
+
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
 }
 
 export async function getAllRecipes(db: SQLiteDatabase): Promise<Recipe[]> {
   const rows = await db.getAllAsync<RecipeRow>(
-    'SELECT id, title, instructions, image, ingredients, ready_in_minutes, servings FROM recipes ORDER BY created_at ASC'
+    'SELECT id, title, instructions, image, ingredients, ready_in_minutes, servings, folder_id FROM recipes ORDER BY created_at ASC'
   );
   return rows.map(rowToRecipe);
 }
@@ -68,13 +87,14 @@ export async function getAllRecipes(db: SQLiteDatabase): Promise<Recipe[]> {
 export async function insertRecipe(db: SQLiteDatabase, recipe: NewRecipe): Promise<Recipe> {
   const image = await persistImage(recipe.image);
   const result = await db.runAsync(
-    'INSERT INTO recipes (title, instructions, image, ingredients, ready_in_minutes, servings, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO recipes (title, instructions, image, ingredients, ready_in_minutes, servings, folder_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     recipe.title,
     recipe.instructions,
     image,
     JSON.stringify(recipe.ingredients),
     recipe.readyInMinutes,
     recipe.servings,
+    recipe.folderId,
     Date.now()
   );
   return { ...recipe, id: result.lastInsertRowId, image: resolveImageUri(image) };
@@ -90,7 +110,7 @@ export async function updateRecipeImage(db: SQLiteDatabase, id: number, imageUri
   return resolveImageUri(image);
 }
 
-// Saves edits to every field of a recipe. The photo is only re-copied when it changed.
+// Saves edits to every field of a recipe except its folder, which only moveRecipeToFolder changes. The photo is only re-copied when it changed.
 export async function updateRecipe(db: SQLiteDatabase, id: number, recipe: NewRecipe): Promise<Recipe> {
   const existing = await db.getFirstAsync<{ image: string }>('SELECT image FROM recipes WHERE id = ?', id);
   const oldImage = existing?.image ?? '';
@@ -132,7 +152,51 @@ function rowToRecipe(row: RecipeRow): Recipe {
     ingredients,
     readyInMinutes: row.ready_in_minutes,
     servings: row.servings,
+    folderId: row.folder_id,
   };
+}
+
+// Puts a recipe in a folder, or back on the home screen with null.
+export async function moveRecipeToFolder(db: SQLiteDatabase, recipeId: number, folderId: number | null) {
+  await db.runAsync('UPDATE recipes SET folder_id = ? WHERE id = ?', folderId, recipeId);
+}
+
+export async function getAllFolders(db: SQLiteDatabase): Promise<Folder[]> {
+  const rows = await db.getAllAsync<Folder>('SELECT id, name, color, image FROM folders ORDER BY created_at ASC');
+  return rows.map((row) => ({ ...row, image: resolveImageUri(row.image) }));
+}
+
+export async function insertFolder(db: SQLiteDatabase, folder: NewFolder): Promise<Folder> {
+  const image = await persistImage(folder.image);
+  const result = await db.runAsync(
+    'INSERT INTO folders (name, color, image, created_at) VALUES (?, ?, ?, ?)',
+    folder.name,
+    folder.color,
+    image,
+    Date.now()
+  );
+  return { ...folder, id: result.lastInsertRowId, image: resolveImageUri(image) };
+}
+
+// Same photo handling as updateRecipe: only re-copied when it changed, and the old file is removed.
+export async function updateFolder(db: SQLiteDatabase, id: number, folder: NewFolder): Promise<Folder> {
+  const existing = await db.getFirstAsync<{ image: string }>('SELECT image FROM folders WHERE id = ?', id);
+  const oldImage = existing?.image ?? '';
+  const imageChanged = folder.image !== resolveImageUri(oldImage);
+  const image = imageChanged ? await persistImage(folder.image) : oldImage;
+  await db.runAsync('UPDATE folders SET name = ?, color = ?, image = ? WHERE id = ?', folder.name, folder.color, image, id);
+  if (imageChanged && oldImage) deleteImage(oldImage);
+  return { ...folder, id, image: resolveImageUri(image) };
+}
+
+// Deletes only the folder. Its recipes go back to the home screen.
+export async function deleteFolder(db: SQLiteDatabase, id: number) {
+  const existing = await db.getFirstAsync<{ image: string }>('SELECT image FROM folders WHERE id = ?', id);
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('UPDATE recipes SET folder_id = NULL WHERE folder_id = ?', id);
+    await db.runAsync('DELETE FROM folders WHERE id = ?', id);
+  });
+  if (existing?.image) deleteImage(existing.image);
 }
 
 // Copies a picked image into app storage and returns the stored file name.

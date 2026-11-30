@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Colors } from '../../constants/Colors';
-import { GroceryItem, useColors } from '../../context/recipe_context';
+import { GroceryItem, useColors, useSettings } from '../../context/recipe_context';
 import { formatGroceryItem } from '../../utils/ingredients';
 import { AppText } from '../AppText';
 
@@ -13,7 +13,7 @@ interface GroceryRowProps {
 
 export default function GroceryRow({ item, onToggle, onRemove }: GroceryRowProps) {
   const c = useColors();
-  const text = formatGroceryItem(item);
+  const text = formatGroceryItem(item, useSettings().settings.units);
   return (
     <View style={[styles.row, { backgroundColor: c.surface, borderColor: c.border }]}>
       <Pressable

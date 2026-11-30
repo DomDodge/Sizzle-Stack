@@ -10,6 +10,16 @@ export const Colors = {
   rippleNeutral: 'rgba(128, 128, 128, 0.25)', // Android ripple on surfaces, either theme
 };
 
+// Choices for a folder's color. Users only ever see the plain label.
+export const FolderColors = [
+  { label: 'Orange', value: Colors.smokeyOrange },
+  { label: 'Green', value: '#2E9D4F' },
+  { label: 'Blue', value: '#1E6FD9' },
+  { label: 'Purple', value: '#7E4FD6' },
+  { label: 'Pink', value: '#D6417E' },
+  { label: 'Teal', value: '#14958F' },
+];
+
 // Colors that change with the theme. Read them with useColors() from context/recipe_context.
 export const Palettes = {
   light: {

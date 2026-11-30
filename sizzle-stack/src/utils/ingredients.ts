@@ -1,4 +1,5 @@
 import { GroceryItem, Ingredient, Quantity } from '../context/recipe_context';
+import { displayQuantities, displayQuantity, UnitSystem } from './units';
 
 export const UNITS = ['tsp', 'tbsp', 'cup', 'oz', 'lb', 'g', 'ml', 'clove', 'pinch', 'piece'];
 
@@ -26,9 +27,11 @@ export const normalizeUnit = (unit: string) => {
 
 export const emptyIngredient =(): Ingredient => ({ amount: '', unit: 'tsp', name: '' });
 
-// "2 cup flour" — skips any blank parts.
-export const formatIngredient = ({ amount, unit, name }: Ingredient) =>
-  [amount, unit, name].filter(Boolean).join(' ');
+// "2 cup flour" — skips any blank parts. With a unit system, amounts are shown in it.
+export const formatIngredient = (ingredient: Ingredient, system?: UnitSystem) => {
+  const { amount, unit } = system ? displayQuantity(ingredient, system) : ingredient;
+  return [amount, unit, ingredient.name].filter(Boolean).join(' ');
+};
 
 // Two grocery items are the same when their names match, ignoring case, extra spaces and a trailing "s".
 export const groceryKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase().replace(/s$/, '');
@@ -41,7 +44,7 @@ export const displayName = (name: string) => {
 
 // Parses "2", "1.5", "1/2" or "1 1/2". Returns null for anything else.
 // A comma counts as a decimal point, since iPhones in some regions type "0,5".
-const parseAmount = (amount: string): number | null => {
+export const parseAmount = (amount: string): number | null => {
   const text = amount.trim().replace(',', '.');
   const mixed = text.match(/^(?:(\d+(?:\.\d+)?)\s+)?(\d+)\/(\d+)$/);
   if (mixed) {
@@ -68,7 +71,7 @@ const DENOMINATORS = [2, 3, 4, 8];
 
 // Writes a number as a cooking amount: 0.5 -> "1/2", 1.5 -> "1 1/2", 0.33 -> "1/3".
 // Amounts that aren't near a common fraction are rounded to 2 decimals.
-const toFraction = (value: number) => {
+export const toFraction = (value: number) => {
   const whole = Math.floor(value);
   const rest = value - whole;
   for (const d of DENOMINATORS) {
@@ -129,8 +132,9 @@ export const addQuantity = (parts: Quantity[], next: Quantity): Quantity[] => {
   return parts.map((p, i) => (i === index ? { ...p, amount: addAmounts(p.amount, amount) } : p));
 };
 
-// "1 lb + 2 stalk Celery".
-export const formatGroceryItem = ({ parts, name }: GroceryItem) => {
-  const amounts = parts.map((p) => [p.amount, p.unit].filter(Boolean).join(' ')).filter(Boolean);
+// "1 lb + 2 stalk Celery". With a unit system, amounts are shown in it.
+export const formatGroceryItem = ({ parts, name }: GroceryItem, system?: UnitSystem) => {
+  const shown = system ? displayQuantities(parts, system) : parts;
+  const amounts = shown.map((p) => [p.amount, p.unit].filter(Boolean).join(' ')).filter(Boolean);
   return [amounts.join(' + '), name].filter(Boolean).join(' ');
 };

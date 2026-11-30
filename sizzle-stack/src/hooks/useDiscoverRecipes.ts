@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { getRecipesByCuisine, searchRecipes } from '../api/recipes_api';
-import { Recipe } from '../context/recipe_context';
+import { Recipe, useSettings } from '../context/recipe_context';
 
 // Runs recipe requests on demand and tracks their result, loading and error state.
 export function useDiscoverRecipes() {
@@ -8,6 +8,8 @@ export function useDiscoverRecipes() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const latestRequest = useRef(0);
+  const { diet, intolerances } = useSettings().settings;
+  const filters = { diet, intolerances };
 
   // Only the newest request updates the screen, so a slow older response can't replace it.
   const run = async (request: () => Promise<Recipe[]>) => {
@@ -28,11 +30,11 @@ export function useDiscoverRecipes() {
   };
 
   const search = (query: string) => {
-    if (query.trim()) run(() => searchRecipes(query.trim()));
+    if (query.trim()) run(() => searchRecipes(query.trim(), filters));
   };
 
   const browseCuisine = (cuisine: string) => {
-    run(() => getRecipesByCuisine(cuisine));
+    run(() => getRecipesByCuisine(cuisine, filters));
   };
 
   return { results, loading, error, search, browseCuisine };
